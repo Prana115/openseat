@@ -1,0 +1,29 @@
+# Everything needed to try OpenSeat on your own machine.
+# The secrets below are for local use only. Set real ones anywhere else.
+services:
+  app:
+    build: .
+    ports: ["8080:8080"]
+    environment:
+      SPRING_PROFILES_ACTIVE: demo
+      DATABASE_URL: jdbc:postgresql://db:5432/openseat
+      SMTP_HOST: mail
+      OPENSEAT_TOKEN_SECRET: local-only-secret-local-only-secret
+      OPENSEAT_ORGANIZER_PASSWORD: local-organizer
+    depends_on:
+      db: { condition: service_healthy }
+  db:
+    image: postgres:16-alpine
+    ports: ["127.0.0.1:5432:5432"]
+    environment:
+      POSTGRES_DB: openseat
+      POSTGRES_USER: openseat
+      POSTGRES_PASSWORD: openseat
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "openseat"]
+      interval: 2s
+      retries: 20
+  # Catches every email the app sends. Read them at http://localhost:8025
+  mail:
+    image: axllent/mailpit:v1.27
+    ports: ["127.0.0.1:8025:8025", "127.0.0.1:1025:1025"]
