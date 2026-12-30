@@ -75,5 +75,3 @@ For development, run `docker compose up db mail`, start the server with `OPENSEA
 - One shared organizer account. Real use needs an account per organizer and events that belong to them.
 - Email addresses are not verified, and sign-up has no rate limit.
 - Live updates work with one copy of the app. With several, the change signal has to travel between them, for example with PostgreSQL `LISTEN/NOTIFY`.
-
-Built by Prana with assistance from Claude Code.
