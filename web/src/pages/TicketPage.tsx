@@ -51,6 +51,9 @@ export function TicketPage() {
         <h2>{event.title}</h2>
         <p>{formatWhen(event.startsAt)}<br />{event.location}</p>
         <p className="muted">Registered as {ticket.name}</p>
+        {status === "CONFIRMED" && !ticket.checkedIn && (
+          <p><a href={`/api/registrations/${token}/calendar.ics`} download="event.ics">Add to calendar</a></p>
+        )}
         {live && !ticket.checkedIn && (confirming ? (
           <p className="row">
             <button className="danger" disabled={busy} onClick={() => act(api.cancel)}>

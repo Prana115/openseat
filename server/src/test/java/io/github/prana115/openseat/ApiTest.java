@@ -13,7 +13,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import io.github.prana115.openseat.TestSetup.MovableClock;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -103,5 +106,31 @@ class ApiTest {
         var csv = mvc.perform(get("/api/organizer/events/{id}/roster.csv", event).with(user("organizer")))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(csv).contains("\"'=HYPERLINK(\"\"http://evil.example\"\")\"");
+    }
+
+    @Test
+    void aConfirmedSeatCanBeAddedToACalendar() throws Exception {
+        var starts = clock.instant().plus(Duration.ofDays(3));
+        var description = "Caf\u00e9 night; bring a laptop, a charger and a friend who likes puzzles \ud83e\udde9\nDoors at six";
+        var talk = seats.createEvent("Talks, demos", description, "Room 1", starts, 1, 60);
+        var ana = tokens.issue(seats.register(talk, "Ana", "ana@example.com").id());
+        var bo = tokens.issue(seats.register(talk, "Bo", "bo@example.com").id());
+
+        var file = mvc.perform(get("/api/registrations/{token}/calendar.ics", ana))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("text/calendar;charset=UTF-8"))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        assertThat(file.split("\r\n")).allMatch(line -> line.getBytes(StandardCharsets.UTF_8).length <= 75);
+        assertThat(file.replace("\r\n ", ""))
+                .contains("SUMMARY:Talks\\, demos\r\n")
+                .contains("DESCRIPTION:" + description.replace(";", "\\;").replace(",", "\\,").replace("\n", "\\n") + "\r\n")
+                .contains("DTSTART:" + DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'")
+                        .withZone(ZoneOffset.UTC).format(starts))
+                .doesNotContain(ana);
+
+        mvc.perform(get("/api/registrations/{token}/calendar.ics", bo))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Only a confirmed seat can be added to a calendar."));
     }
 }

@@ -2,22 +2,27 @@ package io.github.prana115.openseat.web;
 
 import io.github.prana115.openseat.EventRepository;
 import io.github.prana115.openseat.EventSummary;
+import io.github.prana115.openseat.Problems.Conflict;
 import io.github.prana115.openseat.Problems.NotFound;
 import io.github.prana115.openseat.Registration;
 import io.github.prana115.openseat.RegistrationRepository;
 import io.github.prana115.openseat.SeatService;
 import io.github.prana115.openseat.Status;
 import io.github.prana115.openseat.TicketTokens;
+import io.github.prana115.openseat.config.OpenSeatProperties;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -45,15 +50,17 @@ class PublicController {
     private final RegistrationRepository registrations;
     private final TicketTokens tokens;
     private final LiveUpdates live;
+    private final OpenSeatProperties props;
     private final Clock clock;
 
     PublicController(SeatService seats, EventRepository events, RegistrationRepository registrations,
-                     TicketTokens tokens, LiveUpdates live, Clock clock) {
+                     TicketTokens tokens, LiveUpdates live, OpenSeatProperties props, Clock clock) {
         this.seats = seats;
         this.events = events;
         this.registrations = registrations;
         this.tokens = tokens;
         this.live = live;
+        this.props = props;
         this.clock = clock;
     }
 
@@ -81,8 +88,7 @@ class PublicController {
 
     @GetMapping("/registrations/{token}")
     Ticket view(@PathVariable String token) {
-        return ticket(registrations.find(tokens.verify(token))
-                .orElseThrow(() -> new NotFound("That registration does not exist.")));
+        return ticket(find(token));
     }
 
     @PostMapping("/registrations/{token}/accept")
@@ -93,6 +99,27 @@ class PublicController {
     @PostMapping("/registrations/{token}/cancel")
     Ticket cancel(@PathVariable String token) {
         return ticket(seats.cancel(tokens.verify(token)));
+    }
+
+    /** A calendar file for a confirmed seat. The entry links to the event and not to the ticket,
+     *  because calendars get shared and whoever has the ticket link controls the ticket. */
+    @GetMapping("/registrations/{token}/calendar.ics")
+    ResponseEntity<String> calendar(@PathVariable String token) {
+        var registration = find(token);
+        if (registration.status() != Status.CONFIRMED) {
+            throw new Conflict("Only a confirmed seat can be added to a calendar.");
+        }
+        var event = event(registration.eventId());
+        var url = props.publicUrl() + "/events/" + event.id();
+        return ResponseEntity.ok()
+                .contentType(new MediaType("text", "calendar", StandardCharsets.UTF_8))
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"event.ics\"")
+                .body(Ics.event(registration.id(), event, url, clock.instant()));
+    }
+
+    private Registration find(String token) {
+        return registrations.find(tokens.verify(token))
+                .orElseThrow(() -> new NotFound("That registration does not exist."));
     }
 
     private Ticket ticket(Registration r) {

@@ -30,6 +30,9 @@ test("a cancelled seat reaches the next person in line without the organizer doi
   // Nobody reloads Bo's page or the organizer's.
   await bo.getByRole("button", { name: "Claim my seat" }).click();
   await expect(bo.getByRole("heading", { name: "You have a seat" })).toBeVisible();
+  const download = bo.waitForEvent("download");
+  await bo.getByRole("link", { name: "Add to calendar" }).click();
+  expect((await download).suggestedFilename()).toBe("event.ics");
   await expect(organizer.getByText("Bo claimed their seat")).toBeVisible();
 
   await organizer.getByRole("button", { name: "Check in" }).click();
