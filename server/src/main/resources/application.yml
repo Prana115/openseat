@@ -1,0 +1,30 @@
+spring:
+  application.name: openseat
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/openseat}
+    username: ${DATABASE_USER:openseat}
+    password: ${DATABASE_PASSWORD:openseat}
+  threads.virtual.enabled: true
+  mail:
+    host: ${SMTP_HOST:localhost}
+    port: ${SMTP_PORT:1025}
+    properties.mail.smtp:
+      connectiontimeout: 5000
+      timeout: 5000
+      writetimeout: 5000
+
+server:
+  servlet.session.cookie:
+    http-only: true
+    same-site: strict
+
+management:
+  endpoints.web.exposure.include: health
+  health.mail.enabled: false
+
+openseat:
+  # No defaults for secrets on purpose: the app refuses to start without them.
+  token-secret: ${OPENSEAT_TOKEN_SECRET}
+  organizer-password: ${OPENSEAT_ORGANIZER_PASSWORD}
+  public-url: ${OPENSEAT_PUBLIC_URL:http://localhost:8080}
+  sweep-interval: 5s
